@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>絶妖星乱舞 P2 ミッシング KTDN式 タイムラインシミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d15; --panel:#141828; --panel2:#1b2036; --line:#2a3050;
+  --gold:#c9a557; --gold-dim:#8a7340; --text:#ece7d8; --sub:#9aa0b8;
+  --tank:#5b8bf5; --heal:#4cbd83; --dps:#e0606a;
+  --ok:#5fd08a; --ng:#e06a6a;
+  --wm-red:#e0566a; --wm-yellow:#d8c25a; --wm-blue:#5aa8e0; --wm-purple:#b070d8;
+  --past:#e6a14c; --future:#7a8cf0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN',sans-serif;
+  min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  padding:16px 12px 48px;
+}
+header{ text-align:center; margin:8px 0 16px; }
+.eyebrow{ font-size:11px; letter-spacing:.32em; color:var(--gold-dim); text-transform:uppercase; margin-bottom:6px; }
+h1{ font-family:'Shippori Mincho',serif; font-weight:800; font-size:clamp(19px,4.6vw,28px); letter-spacing:.05em; }
+h1 .accent{ color:var(--gold); }
+.tagline{ color:var(--sub); font-size:12px; margin-top:6px; letter-spacing:.08em; }
+main{ width:100%; max-width:560px; }
+.card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:14px; }
+.card h2{
+  font-family:'Shippori Mincho',serif; font-size:16px; color:var(--gold);
+  letter-spacing:.12em; margin-bottom:12px; border-bottom:1px solid var(--line); padding-bottom:8px;
+}
+.role-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.role-btn{
+  padding:12px 0; border-radius:8px; border:1px solid var(--line);
+  background:var(--panel2); color:var(--text); font-size:15px; font-weight:700;
+  cursor:pointer; transition:all .15s; font-family:inherit;
+}
+.role-btn:hover{ border-color:var(--gold-dim); }
+.role-btn.sel{ border-color:var(--gold); background:#2a2640; box-shadow:0 0 0 1px var(--gold); }
+.role-btn .rtag{ display:block; font-size:10px; font-weight:400; color:var(--sub); margin-top:2px; }
+.role-btn[data-rc=tank]{ border-left:3px solid var(--tank); }
+.role-btn[data-rc=heal]{ border-left:3px solid var(--heal); }
+.role-btn[data-rc=dps]{ border-left:3px solid var(--dps); }
+.speed-row{ display:flex; gap:8px; margin-top:14px; }
+.speed-btn{
+  flex:1; padding:10px 0; border-radius:8px; border:1px solid var(--line);
+  background:var(--panel2); color:var(--sub); font-weight:700; cursor:pointer; font-family:inherit;
+}
+.speed-btn.sel{ border-color:var(--gold); color:var(--gold); }
+.btn{
+  display:block; width:100%; padding:14px; margin-top:14px;
+  background:linear-gradient(180deg,#d9b56a,#b18c3e); color:#1a1408;
+  border:none; border-radius:8px; font-size:16px; font-weight:700;
+  cursor:pointer; font-family:inherit; letter-spacing:.1em;
+}
+.btn:disabled{ opacity:.35; cursor:default; }
+.btn.ghost{ background:var(--panel2); color:var(--text); border:1px solid var(--line); }
+.btn.small{ padding:9px; font-size:13px; margin-top:8px; }
+/* run status */
+.status{ display:flex; gap:8px; flex-wrap:wrap; align-items:stretch; margin-bottom:10px; }
+.chip{ flex:1; min-width:88px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; text-align:center; }
+.chip .k{ font-size:10px; color:var(--sub); letter-spacing:.14em; }
+.chip .v{ font-size:14px; font-weight:700; margin-top:2px; line-height:1.3; }
+.chip .v.gold{ color:var(--gold); }
+.chip .v.big{ font-size:22px; font-variant-numeric:tabular-nums; }
+.debuff-chip .v{ display:flex; align-items:center; justify-content:center; gap:6px; }
+.dicon{ width:18px; height:18px; flex:0 0 18px; }
+/* board */
+.board-wrap{ position:relative; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px; }
+#pauseBtn{
+  position:absolute; top:16px; left:16px; z-index:5;
+  padding:7px 12px; border-radius:8px; border:1px solid var(--line);
+  background:rgba(10,12,22,.85); color:var(--text); font-size:12px; font-weight:700;
+  cursor:pointer; font-family:inherit; letter-spacing:.05em;
+}
+#pauseBtn:hover{ border-color:var(--gold-dim); }
+#pauseBtn.paused{ color:var(--gold); border-color:var(--gold); }
+svg.board{ width:100%; height:auto; display:block; touch-action:manipulation; }
+.board-note{ text-align:center; font-size:11px; color:var(--sub); margin-top:6px; letter-spacing:.04em; }
+#callout{
+  position:absolute; top:14px; left:50%; transform:translateX(-50%);
+  padding:8px 22px; border-radius:8px; font-size:17px; font-weight:800; letter-spacing:.1em;
+  pointer-events:none; opacity:0; transition:opacity .25s; white-space:nowrap;
+  background:rgba(10,12,22,.85); border:1px solid var(--line);
+}
+#callout.show{ opacity:1; }
+#callout.past{ color:var(--past); border-color:var(--past); }
+#callout.future{ color:var(--future); border-color:var(--future); }
+#callout.legs{ color:#e07ab8; border-color:#e07ab8; }
+#subCallout{
+  position:absolute; top:54px; left:50%; transform:translateX(-50%);
+  font-size:12px; color:var(--text); background:rgba(10,12,22,.8);
+  padding:4px 12px; border-radius:6px; pointer-events:none; opacity:0; transition:opacity .25s;
+  white-space:nowrap;
+}
+#subCallout.show{ opacity:1; }
+.phase-line{ text-align:center; margin:12px 0 2px; font-size:14px; letter-spacing:.04em; }
+.phase-line strong{ color:var(--gold); }
+.last-result{ text-align:center; font-size:13px; margin-top:4px; min-height:20px; }
+.last-result .ok{ color:var(--ok); font-weight:700; }
+.last-result .ng{ color:var(--ng); font-weight:700; }
+.legend{ display:flex; gap:12px; justify-content:center; margin-top:8px; font-size:11px; color:var(--sub); flex-wrap:wrap; }
+.legend span{ display:inline-flex; align-items:center; gap:5px; }
+.dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+/* result */
+.result-title{ text-align:center; font-family:'Shippori Mincho',serif; font-size:26px; letter-spacing:.14em; margin:4px 0 2px; }
+.result-title.clear{ color:var(--ok); }
+.result-title.fail{ color:var(--ng); }
+.result-sub{ text-align:center; font-size:13px; color:var(--sub); margin-bottom:8px; }
+.score{ font-family:'Shippori Mincho',serif; font-size:38px; text-align:center; color:var(--gold); margin:4px 0; }
+.score small{ font-size:16px; color:var(--sub); }
+.check-list{ display:flex; flex-direction:column; gap:5px; margin:12px 0; max-height:220px; overflow-y:auto; }
+.check-row{
+  display:flex; justify-content:space-between; align-items:center;
+  background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+  padding:8px 12px; font-size:13px; cursor:pointer;
+}
+.check-row:hover{ border-color:var(--gold-dim); }
+.check-row.viewing{ border-color:var(--gold); }
+.check-row .ok{ color:var(--ok); font-weight:700; }
+.check-row .ng{ color:var(--ng); font-weight:700; }
+details{ margin-top:10px; }
+summary{ cursor:pointer; font-size:13px; color:var(--gold-dim); letter-spacing:.08em; padding:6px 0; list-style-position:inside; }
+.note-body{ font-size:12px; color:var(--sub); line-height:1.9; padding:6px 2px; }
+.note-body b{ color:var(--text); }
+textarea{
+  width:100%; height:230px; background:#0e1120; color:#cfd4e8;
+  border:1px solid var(--line); border-radius:8px; padding:10px;
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; line-height:1.5;
+}
+.cfg-msg{ font-size:12px; margin-top:6px; min-height:16px; }
+.cfg-msg.ok{ color:var(--ok); } .cfg-msg.ng{ color:var(--ng); }
+.hidden{ display:none !important; }
+footer{ margin-top:18px; font-size:10px; color:#555c75; text-align:center; line-height:1.8; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Dancing Mad (Ultimate) — Phase 2</div>
+  <h1>ミッシング <span class="accent">KTDN式</span> シミュレーター</h1>
+  <div class="tagline">実戦タイムライン進行・失敗即終了。他7人は自動で正解位置へ移動（塔＝南固定表示）</div>
+</header>
+
+<main>
+  <!-- ===== SETUP ===== -->
+  <section id="setup">
+    <div class="card">
+      <h2>担当ロールと速度</h2>
+      <div class="role-grid" id="roleGrid"></div>
+      <div class="speed-row" id="speedRow">
+        <button class="speed-btn" data-s="0.5">0.5×（練習）</button>
+        <button class="speed-btn" data-s="0.75">0.75×</button>
+        <button class="speed-btn sel" data-s="1">1.0×（実戦）</button>
+      </div>
+      <button class="btn" id="startBtn" disabled>開始（シナリオをランダム生成）</button>
+    </div>
+    <div class="card">
+      <details>
+        <summary>進行と判定（計15回・失敗即終了）</summary>
+        <div class="note-body">
+          ・塔の判定：<b>0 / 10 / 21 / 31 / 42 / 52 / 63 / 73秒</b>（開幕準備13秒）。<br>
+          ・<b>過去/未来の終焉</b>は2・4・6・8回目の塔と同時詠唱（どちらが来るかはランダム）。塔処理後、次の塔までの間に<b>過去＝塔と塔の間／未来＝塔と塔の反対側</b>に集合。<br>
+          ・<b>消滅の脚の詠唱が見えたら次の塔の散会へ</b>。着弾（北半面）時に北側にいると失敗。<br>
+          ・判定：塔×8＋終焉集合×4（2/4/6/8回目後）＋脚回避×3（3/5/7回目前）＝<b>15回</b>。1つでも失敗するとその場で終了し、正解配置を表示します。<br>
+          ・他7人のNPCは<b>各判定が終わった後に</b>正解位置へ動きます（先行移動なし＝空いた場所がヒントになりません）。頭上の<b>次の攻撃デバフ</b>（頭割り/円/扇/stop/bind）を見て自分で判断してください。
+        </div>
+      </details>
+      <details>
+        <summary>採用ルール（KTDN式）</summary>
+        <div class="note-body">
+          ・ペア固定：<b>MT&amp;H1／ST&amp;H2／D1&amp;D3／D2&amp;D4</b>。頭割りペア2組（先組）が<b>1・2・3・8回目</b>、残り（後組）が<b>4・5・6・7回目</b>。<br>
+          ・奇数回の踏み：頭割り＝塔のタゲサ内側接点（<b>1回目は必ずTH左・DPS右</b>）、扇＝左塔の6時端、円＝右塔の6時端。踏まない頭割り組は<b>対面頭割りを避けて塔外周</b>へ。<br>
+          ・偶数回の踏み：扇＝各塔のタゲサ内側接点、円＝各塔の6時端。<b>4回目は初期ペアで近接左・遠隔右</b>。踏まない4人はタンク＝左上/近接＝右上（タゲサを踏まない＝扇形回避）、ヒラ＝Dマーカー上／遠隔＝Bマーカー上。<br>
+          ・8回目は<b>3回目を踏んだ後についたデバフ基準</b>で、いつもどおり前回の塔を引き継ぎ＋被り判定で処理（マーカーは使わない）。<br>
+          ・<b>本来は「同じ塔で同じデバフが重なったら6時側の人が逆塔へ」</b>という塔内判定で左右が決まります（本シミュは結果が各塔1種別ずつになるよう割り振り）。
+        </div>
+      </details>
+      <details>
+        <summary>位置・タイムライン設定（JSON編集）</summary>
+        <div class="note-body" style="margin-bottom:6px">
+          座標系：中心(0,0)、+x=東、+y=南。外周r=200。timelineの数値は秒（1.0×時）。
+        </div>
+        <textarea id="cfgText"></textarea>
+        <div class="cfg-msg" id="cfgMsg"></div>
+        <button class="btn ghost small" id="cfgApply">設定を適用</button>
+        <button class="btn ghost small" id="cfgReset">初期値に戻す</button>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== RUN ===== -->
+  <section id="quiz" class="hidden">
+    <div class="status">
+      <div class="chip"><div class="k">経過</div><div class="v big gold" id="stTime">0.0</div></div>
+      <div class="chip"><div class="k">次の判定まで</div><div class="v big" id="stCount">—</div></div>
+      <div class="chip debuff-chip"><div class="k">あなたの表示</div><div class="v" id="stDebuff">—</div></div>
+    </div>
+    <div class="board-wrap">
+      <svg class="board" id="board" viewBox="-212 -212 424 424" xmlns="http://www.w3.org/2000/svg"></svg>
+      <button id="pauseBtn" type="button">⏸ 一時停止</button>
+      <div id="callout"></div>
+      <div id="subCallout"></div>
+      <div class="board-note">A＝北・ボス正面／塔＝サークル南側。北が赤いときは消滅の脚（北半面AoE）。</div>
+    </div>
+    <div class="phase-line" id="phaseLine">—</div>
+    <div class="last-result" id="lastResult"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--gold)"></i>あなた</span>
+      <span><i class="dot" style="background:var(--tank)"></i>タンク</span>
+      <span><i class="dot" style="background:var(--heal)"></i>ヒーラー</span>
+      <span><i class="dot" style="background:var(--dps)"></i>DPS</span>
+    </div>
+    <button class="btn ghost small" id="abortBtn">中断してロール選択へ</button>
+  </section>
+
+  <!-- ===== RESULT ===== -->
+  <section id="result" class="hidden">
+    <div class="card">
+      <div class="result-title" id="resultTitle">CLEAR</div>
+      <div class="result-sub" id="resultSub"></div>
+      <div class="score"><span id="scoreNum">0</span><small id="scoreDen"> / 15</small></div>
+      <div class="check-list" id="checkList"></div>
+      <div class="note-body" style="text-align:center">行をタップすると、その判定の正解配置を下に表示します。</div>
+      <div class="board-wrap" style="margin-top:10px">
+        <svg class="board" id="reviewBoard" viewBox="-212 -212 424 424" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <button class="btn" id="retrySameBtn">同じシナリオで最初から</button>
+      <button class="btn ghost" id="retryBtn">新しいシナリオで挑戦</button>
+      <button class="btn ghost" id="backBtn">ロール選択に戻る</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  非公式ファンツール／攻略法の出典：KTDN式（はいじあ氏）・KT式（Team KT）・ヤーン速報ほか<br>
+  FINAL FANTASY XIV © SQUARE ENIX
+</footer>
+
+<script>
+"use strict";
+/* ================= 基本データ ================= */
+const TH = ["MT","ST","H1","H2"];
+const DPSR = ["D1","D2","D3","D4"];
+const ALL = [...TH, ...DPSR];
+const MELEE = ["D1","D2"];
+const PAIR = {MT:"H1",H1:"MT",ST:"H2",H2:"ST",D1:"D3",D3:"D1",D2:"D4",D4:"D2"};
+const PRIO_EVEN = ["H1","H2","MT","ST","D1","D2","D3","D4"];
+const PRIO_TH   = ["MT","ST","H1","H2"];
+const ROLE_COLOR = r => TH.includes(r) ? (r[0]==="H" ? "var(--heal)" : "var(--tank)") : "var(--dps)";
+const ROLE_TAG = {MT:"タンク",ST:"タンク",H1:"ヒーラー",H2:"ヒーラー",D1:"近接",D2:"近接",D3:"遠隔",D4:"遠隔"};
+const DEBUFF_JP = {
+  head:"頭割り", circle:"円範囲", fan:"扇範囲",
+  stop1:"stop1（円）", stop2:"stop2（円）", bind1:"bind1（扇）", bind2:"bind2（扇）"
+};
+
+/* ================= 設定（編集可） ================= */
+const DEFAULT_CFG = {
+  tolerance: 14,
+  taikiTolerance: 22,
+  legsSafeMargin: 12,       // 消滅の脚：これより南(yが大きい)にいないと失敗
+  debuffShowSec: 4.5,       // デバフが頭上に見える秒数（付与から）。過ぎたら記憶で動く
+  npcSpeed: 95,             // NPC移動速度（座標単位/秒・ゲーム内時間）
+  spots: {
+    // ===== 奇数回（頭割りあり）：踏む4人＝人型アイコン =====
+    headL:       [-51,  58],  // 頭割りTH(踏む)：左塔中央から1,2歩ボス側
+    headR:       [ 45,  22],  // 頭割りDPS(踏む)：タゲサ内側線と右塔外周の交点（塔の北側＝紫丸）
+    fanStompL:   [-58, 100],  // 扇(踏む)：左塔南側の塔外周
+    circleStompR:[ 58, 100],  // 円(踏む)：右塔南側の塔外周
+    // ===== 奇数回：踏まない4人＝マーク（塔を踏まず頭割り受け・扇誘導）=====
+    idleOddTank:  [-14,  40],  // 踏まないタンク（緑円）：塔の間やや左・タゲサ下で頭割り受け
+    idleOddDps1:  [ 12,  34],  // 踏まないDPS（赤円）：右塔の左上外側で頭割り受け（2名同位置）
+    idleOddDps2:  [ 12,  34],  // 踏まないDPS（赤円）：右塔の左上外側で頭割り受け（2名同位置）
+    idleOddHeal:  [-58, 130],  // 踏まないヒラ：左塔南外（扇誘導側）
+    // ===== 偶数回（頭割りなし） 画像4採寸 =====
+    fanInL:    [-48,  26],  // 扇：左塔のタゲサ内側接点
+    fanInR:    [ 50,  26],  // 扇：右塔のタゲサ内側接点
+    circleOutL:[-58, 112],  // 円：左塔の6時端（塔外周線付近・南）
+    circleOutR:[ 58, 112],  // 円：右塔の6時端（塔外周線付近・南）
+    // 踏まない4人（偶数回）
+    homeTank:  [-42, -52],  // タンク：タゲサをぎりぎり踏まない左上（外周のすぐ外・少し上）
+    homeMelee: [ 42, -52],  // 近接：タゲサをぎりぎり踏まない右上（外周のすぐ外・少し上）
+    homeHealer:[-108,  18], // ヒーラー：Dマーカー上〜南側（マーカーから外れない程度）
+    homeRanged:[ 117,  18], // 遠隔：Bマーカー上〜南側（マーカーから外れない程度）
+    // ===== 終焉集合（ボスのタゲサ外周を踏むあたり）=====
+    taikiPast:  [0,  70],   // 過去：塔と塔の間＝タゲサ外周の南側
+    taikiFuture:[0, -70]    // 未来：塔と塔の反対側＝タゲサ外周の北側
+  },
+  towers: { left:[-60,68], right:[60,68], radius:48 },
+  bossRing: { outer:64, inner:50 },
+  waymarks: {
+    A:[0,-110], B:[117,0], C:[0,113], D:[-108,0],
+    "1":[-82,-78], "2":[82,-78], "3":[84,80], "4":[-84,80]
+  },
+  timeline: {
+    lead: 13,
+    roundHits: [0,10,21,31,42,52,63,73],
+    syuenCallout: 6,        // 偶数回判定の何秒前に終焉詠唱コール
+    syuenImpact: 1,         // 偶数回判定の何秒前に終焉着弾
+    taikiJudgeAfter: 5,     // 偶数回判定の何秒後に集合位置判定
+    legsCastAfter: 7,       // 偶数回判定の何秒後に消滅の脚詠唱（散会の合図）
+    legsHitAfter: 10        // 偶数回判定の何秒後に消滅の脚着弾（回避判定）
+  }
+};
+let CFG = JSON.parse(JSON.stringify(DEFAULT_CFG));
+
+/* ================= ユーティリティ ================= */
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]];} return b; };
+const byPrio = (arr, prio) => [...arr].sort((a,b)=>prio.indexOf(a)-prio.indexOf(b));
+const dist = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+const $ = id => document.getElementById(id);
+
+/* ================= シナリオ生成 ================= */
+function twoTwo(group){
+  const s = shuffle(group), o = {};
+  o[s[0]]="circle"; o[s[1]]="circle"; o[s[2]]="fan"; o[s[3]]="fan";
+  return o;
+}
+function headRound(group){
+  const ths = group.filter(r=>TH.includes(r));
+  const ds  = group.filter(r=>DPSR.includes(r));
+  const hT = pick(ths), hD = pick(ds);
+  const rest = group.filter(r=>r!==hT && r!==hD);
+  const types = shuffle(["circle","fan"]);
+  const o = {}; o[hT]="head"; o[hD]="head"; o[rest[0]]=types[0]; o[rest[1]]=types[1];
+  return o;
+}
+function genScenario(){
+  const thHead = pick(TH), dpsHead = pick(DPSR);
+  const thType = pick(["fan","circle"]);
+  const dpsType = thType==="fan" ? "circle" : "fan";
+  const A = [thHead, PAIR[thHead], dpsHead, PAIR[dpsHead]];
+  const B = ALL.filter(r=>!A.includes(r));
+  const rd = {};
+  // 1回目：全8人にデバフ。TH=頭割り1+thType3／DPS=頭割り1+dpsType3
+  rd[1] = {};
+  for(const r of TH)   rd[1][r] = (r===thHead)  ? "head" : thType;
+  for(const r of DPSR) rd[1][r] = (r===dpsHead) ? "head" : dpsType;
+  rd[2] = twoTwo(A);
+  rd[3] = headRound(A);
+  rd[4] = {}; B.forEach(r=>{ rd[4][r] = TH.includes(r) ? thType : dpsType; });
+  rd[5] = headRound(B);
+  rd[6] = twoTwo(B);
+  rd[7] = headRound(B);
+  rd[8] = twoTwo(A);  // 8回目も通常の円2・扇2。3回目踏破後のデバフ基準で処理
+  const syuen = {};
+  [2,4,6,8].forEach(e=>{ syuen[e] = pick(["past","future"]); });
+  return { A, B, thHead, dpsHead, thType, dpsType, thLeftType:thType, rd, syuen };
+}
+
+// 役ごとの担当回
+function stompRounds(sc, role){ return sc.A.includes(role) ? [1,2,3,8] : [4,5,6,7]; }
+
+/* ================= 塔の左右割り当て =================
+/* ================= 塔の左右割り当て =================
+   ルール（説明文どおり）：
+   ・1回目：TH頭割り=左／DPS頭割り=右、扇=左／円=右（初期散会で確定）
+   ・4回目：後組の初期散会。最初についたペア同士で 近接=左／遠隔=右
+   ・2,3,5,6,7,8回目：前回踏んだ塔を引き継ぐ。
+       同じ塔に入る2人のデバフを見て、
+         - 異なるデバフ → そのままその塔
+         - 同じデバフが被った → ボスを見て南側(6時=yが大きい)の人が逆塔へ
+   ・8回目はマーカー数字基準（stop1/bind1=左、stop2/bind2=右）で確定
+   被り判定の「種別」：head / 扇系(fan,bind) / 円系(circle,stop) */
+function debuffKind(v){
+  if(v==="fan"||v==="bind1"||v==="bind2") return "fan";
+  if(v==="circle"||v==="stop1"||v==="stop2") return "circle";
+  return "head";
+}
+// 1回目/4回目の初期散会の塔割り（固定）
+function initialSide(sc, round){
+  const stompers = (round<=3 || round===8) ? sc.A : sc.B;
+  const d = sc.rd[round];
+  const side = {};
+  if(round===1){
+    // 頭割りTH=左／DPS=右、扇=左／円=右
+    for(const r of stompers){
+      const v = d[r];
+      if(v==="head") side[r] = TH.includes(r) ? "L" : "R";
+      else if(v==="fan") side[r] = "L";
+      else side[r] = "R"; // circle
+    }
+  } else { // round===4：近接=左／遠隔=右（THは優先度で左右）
+    for(const r of stompers){
+      if(MELEE.includes(r)) side[r]="L";
+      else if(DPSR.includes(r)) side[r]="R";
+    }
+    const ths = byPrio(stompers.filter(r=>TH.includes(r)), PRIO_TH);
+    if(ths[0]) side[ths[0]]="L";
+    if(ths[1]) side[ths[1]]="R";
+  }
+  return side;
+}
+// 指定回のデバフ・塔から、その人の踏み位置のyを返す（南＝プラス）。
+// 被り判定の「後ろ側(6時)にいる人」は、直前に踏んだ位置の南北で決める。
+function spotYAt(sc, prevRound, role, side){
+  const v = sc.rd[prevRound] ? sc.rd[prevRound][role] : null;
+  const k = v ? debuffKind(v) : "head";
+  const isHeadRound = (prevRound % 2 === 1);
+  if(k==="head") return side==="L" ? CFG.spots.headL[1] : CFG.spots.headR[1];
+  if(isHeadRound){
+    // 奇数回：扇=左塔6時端(大y)／円=右塔6時端(大y)
+    if(k==="fan")  return CFG.spots.fanStompL[1];
+    return CFG.spots.circleStompR[1];
+  } else {
+    // 偶数回：扇=タゲサ内側接点(小y)／円=6時端(大y)
+    if(k==="fan")  return side==="L" ? CFG.spots.fanInL[1] : CFG.spots.fanInR[1];
+    return side==="L" ? CFG.spots.circleOutL[1] : CFG.spots.circleOutR[1];
+  }
+}
+function assignTowers(sc, round){
+  const stompers = (round<=3 || round===8) ? sc.A : sc.B;
+  const d = sc.rd[round];
+
+  if(round===1 || round===4) return initialSide(sc, round);
+
+  // 2,3,5,6,7,8回目：前回踏んだ塔を引き継ぎ、被り解消
+  // 先組Aは 1→2→3→8 の順で踏むので、8回目の引き継ぎ元は3回目。
+  const prevRound = (round===8) ? 3 : round-1;
+  const prevSide = assignTowers(sc, prevRound);
+  const side = {};
+  for(const r of stompers) side[r] = prevSide[r];
+
+  const kindOf = r => debuffKind(d[r]);
+  const heads   = stompers.filter(r=>kindOf(r)==="head");
+  const fans    = stompers.filter(r=>kindOf(r)==="fan");
+  const circles = stompers.filter(r=>kindOf(r)==="circle");
+
+  if(heads.length===2){
+    // 奇数回（頭割りあり）：扇=左・円=右が固定軸。
+    // 残り2人(扇1・円1)を左右に固定し、頭割り2人は前回の塔を維持。
+    // ただし頭割りが同じ塔に被ったら、前回踏み位置で南側の人を逆塔へ→自動的に2-2。
+    if(fans[0]) side[fans[0]]="L";
+    if(circles[0]) side[circles[0]]="R";
+    const hL = heads.filter(r=>side[r]==="L");
+    const hR = heads.filter(r=>side[r]==="R");
+    if(hL.length===2){
+      const mover = hL.slice().sort((a,b)=>spotYAt(sc,prevRound,b,prevSide[b])-spotYAt(sc,prevRound,a,prevSide[a]))[0];
+      side[mover]="R";
+    } else if(hR.length===2){
+      const mover = hR.slice().sort((a,b)=>spotYAt(sc,prevRound,b,prevSide[b])-spotYAt(sc,prevRound,a,prevSide[a]))[0];
+      side[mover]="L";
+    }
+    const hLc = heads.filter(r=>side[r]==="L").length;
+    if(hLc!==1){
+      const sortedByPrevL = heads.slice().sort((a,b)=> (prevSide[a]==="L"?-1:1)-(prevSide[b]==="L"?-1:1));
+      side[sortedByPrevL[0]]="L"; side[sortedByPrevL[1]]="R";
+    }
+  } else {
+    // 偶数回（扇2・円2）：各塔に扇1・円1が入るのが正解。
+    // 同じ塔に同種別2人が被ったら、前回踏み位置で南側の人が逆塔へ（南側同士を入れ替え）。
+    const Lmem = stompers.filter(r=>side[r]==="L");
+    const Rmem = stompers.filter(r=>side[r]==="R");
+    const sameL = Lmem.length===2 && kindOf(Lmem[0])===kindOf(Lmem[1]);
+    const sameR = Rmem.length===2 && kindOf(Rmem[0])===kindOf(Rmem[1]);
+    if(sameL && sameR){
+      const Lm = Lmem.slice().sort((a,b)=>spotYAt(sc,prevRound,b,prevSide[b])-spotYAt(sc,prevRound,a,prevSide[a]))[0];
+      const Rm = Rmem.slice().sort((a,b)=>spotYAt(sc,prevRound,b,prevSide[b])-spotYAt(sc,prevRound,a,prevSide[a]))[0];
+      side[Lm]="R"; side[Rm]="L";
+    }
+    const okSplit = ()=>{
+      const lm=stompers.filter(r=>side[r]==="L");
+      const rm=stompers.filter(r=>side[r]==="R");
+      return lm.length===2 && rm.length===2 &&
+             kindOf(lm[0])!==kindOf(lm[1]) && kindOf(rm[0])!==kindOf(rm[1]);
+    };
+    if(!okSplit()){
+      side[fans[0]]="L"; side[fans[1]]="R";
+      side[circles[0]]="L"; side[circles[1]]="R";
+    }
+  }
+  return side;
+}
+
+/* ================= 立ち位置の計算 ================= */
+function layoutRound(sc, round){
+  const stompers = (round<=3 || round===8) ? sc.A : sc.B;
+  const idlers   = ALL.filter(r=>!stompers.includes(r));
+  const d = sc.rd[round];
+  const isHead = (round%2===1);
+  const raw = {};
+  const iTank   = idlers.find(r=>r==="MT"||r==="ST");
+  const iHeal   = idlers.find(r=>r==="H1"||r==="H2");
+  const iMelee  = idlers.find(r=>MELEE.includes(r));
+  const iRanged = idlers.find(r=>DPSR.includes(r)&&!MELEE.includes(r));
+  const side = assignTowers(sc, round);
+
+  if(isHead){
+    // 踏む4人：頭割り（タゲサ内側接点）／扇（左塔6時端）／円（右塔6時端）
+    for(const r of stompers){
+      const v = d[r];
+      if(v==="head"){
+        raw[r] = side[r]==="L"
+          ? {key:"headL", duty:"塔踏み＋頭割り（左塔・タゲサ内側接点の一歩12時側）"}
+          : {key:"headR", duty:"塔踏み＋頭割り（右塔・タゲサ内側接点）"};
+      } else if(v==="fan"){
+        raw[r] = {key:"fanStompL", duty:"塔踏み・扇（左塔の6時端から外へ）"};
+      } else { // circle
+        raw[r] = {key:"circleStompR", duty:"塔踏み・円（右塔の6時端で捨てる）"};
+      }
+    }
+    // 踏まない4人＝マーク（塔の外で頭割り受け・扇誘導）
+    // 後組は必ず TH2人(タンク系・ヒラ系) + DPS2人
+    const idleTH = idlers.filter(r=>TH.includes(r));
+    const idleDP = idlers.filter(r=>DPSR.includes(r));
+    const idleTank = idleTH.find(r=>r==="MT"||r==="ST") || idleTH[0];
+    const idleHeal = idleTH.find(r=>r==="H1"||r==="H2") || idleTH.find(r=>r!==idleTank) || idleTH[1];
+    raw[idleTank]   = {key:"idleOddTank", duty:"青盾：頭割りTHの隣で3人受け（塔の外）"};
+    raw[idleHeal]   = {key:"idleOddHeal", duty:"緑十字：左塔南外で扇誘導／頭割り受け"};
+    raw[idleDP[0]]  = {key:"idleOddDps1", duty:"赤箱：頭割りDPSの隣で3人受け（塔の外）"};
+    raw[idleDP[1]]  = {key:"idleOddDps2", duty:"赤箱：右塔南外で円側／頭割り受け"};
+    return finalize(raw, "head", stompers);
+  }
+
+  // ===== 偶数回 =====
+  const mk = () => "";  // マーカー廃止（8回目も通常デバフ）
+  for(const r of stompers){
+    const v = d[r];
+    const isFan = (v==="fan");
+    if(isFan){
+      raw[r] = side[r]==="L"
+        ? {key:"fanInL", duty:`塔踏み・扇（左塔のタゲサ内側接点）${mk(r)}`}
+        : {key:"fanInR", duty:`塔踏み・扇（右塔のタゲサ内側接点）${mk(r)}`};
+    } else { // circle / stop
+      raw[r] = side[r]==="L"
+        ? {key:"circleOutL", duty:`塔踏み・円（左塔の6時端）${mk(r)}`}
+        : {key:"circleOutR", duty:`塔踏み・円（右塔の6時端）${mk(r)}`};
+    }
+  }
+  // 踏まない4人（偶数回）：タンク/近接はタゲサ踏まない、ヒラ/遠隔はマーカー上
+  raw[iTank]   = {key:"homeTank",   duty:"タゲサを踏まない位置（左上・半面回避）"};
+  raw[iMelee]  = {key:"homeMelee",  duty:"タゲサを踏まない位置（右上・半面回避）"};
+  raw[iHeal]   = {key:"homeHealer", duty:"Dマーカー上（扇受け）"};
+  raw[iRanged] = {key:"homeRanged", duty:"Bマーカー上（扇受け）"};
+  return finalize(raw, "noHead", stompers);
+}
+
+function layoutTaiki(type, evenRound){
+  // 2,4,6,8回目すべて：過去＝塔と塔の間／未来＝塔と塔の反対側（ランダム）
+  const key = (type==="past") ? "taikiPast" : "taikiFuture";
+  const duty = (type==="past")
+    ? "塔と塔の間に集合（脚の詠唱で次の散会へ）"
+    : "塔と塔の反対側（A側）に集合（脚の詠唱で次の散会へ）";
+  const raw = {};
+  for(const role of ALL) raw[role] = {key, duty};
+  return finalize(raw, "taiki", []);
+}
+
+function finalize(raw, type, stompers){
+  const S = CFG.spots;
+  const OFF = [[0,0],[-14,9],[14,9],[0,-15],[-24,-4],[24,-4],[-12,-17],[12,-17]];
+  const occ = {};
+  const positions = {};
+  for(const role of ALL){
+    const info = raw[role];
+    const base = S[info.key];
+    const o = occ[info.key] || (occ[info.key]={c:0});
+    const n = o.c++;
+    positions[role] = {
+      p:[base[0], base[1]],
+      disp:[base[0]+OFF[n%8][0], base[1]+OFF[n%8][1]],
+      duty:info.duty, key:info.key
+    };
+  }
+  return { positions, type, stompers };
+}
+
+/* ================= デバフアイコン ================= */
+function debuffIcon(d, size){
+  const s = size || 18;
+  if(d==="head") return `<svg class="dicon" viewBox="0 0 20 20" width="${s}" height="${s}"><circle cx="10" cy="10" r="8" fill="none" stroke="#d9b56a" stroke-width="2"/><circle cx="10" cy="7" r="1.8" fill="#d9b56a"/><circle cx="6.7" cy="12" r="1.8" fill="#d9b56a"/><circle cx="13.3" cy="12" r="1.8" fill="#d9b56a"/></svg>`;
+  if(d==="circle"||d==="stop1"||d==="stop2") return `<svg class="dicon" viewBox="0 0 20 20" width="${s}" height="${s}"><circle cx="10" cy="10" r="7.5" fill="rgba(230,140,70,.25)" stroke="#e68c46" stroke-width="2"/></svg>`;
+  if(d==="fan"||d==="bind1"||d==="bind2") return `<svg class="dicon" viewBox="0 0 20 20" width="${s}" height="${s}"><path d="M10 17 L3 5 A9 9 0 0 1 17 5 Z" fill="rgba(90,190,220,.25)" stroke="#5abedc" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  return "";
+}
+
+/* ================= 盤面描画 ================= */
+const NS = "http://www.w3.org/2000/svg";
+const WM_COLOR = {A:"var(--wm-red)","1":"var(--wm-red)",B:"var(--wm-yellow)","2":"var(--wm-yellow)",C:"var(--wm-blue)","3":"var(--wm-blue)",D:"var(--wm-purple)","4":"var(--wm-purple)"};
+
+function el(svg, tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  svg.appendChild(e);
+  return e;
+}
+
+// 頭上デバフ（SVG内ミニグリフ）
+function drawDebuffGlyph(svg, x, y, d){
+  if(!d) return;
+  if(d==="head"){
+    el(svg,"circle",{cx:x,cy:y,r:6,fill:"rgba(20,16,8,.6)",stroke:"#d9b56a","stroke-width":1.6});
+    el(svg,"circle",{cx:x,cy:y-2.2,r:1.3,fill:"#d9b56a"});
+    el(svg,"circle",{cx:x-2.3,cy:y+1.7,r:1.3,fill:"#d9b56a"});
+    el(svg,"circle",{cx:x+2.3,cy:y+1.7,r:1.3,fill:"#d9b56a"});
+  } else if(d==="circle"){
+    el(svg,"circle",{cx:x,cy:y,r:5.5,fill:"rgba(230,140,70,.3)",stroke:"#e68c46","stroke-width":1.8});
+  } else if(d==="fan"){
+    el(svg,"path",{d:`M ${x} ${y+5} L ${x-5} ${y-4} A 6.5 6.5 0 0 1 ${x+5} ${y-4} Z`,
+      fill:"rgba(90,190,220,.3)",stroke:"#5abedc","stroke-width":1.6,"stroke-linejoin":"round"});
+  } else if(d==="stop1"||d==="stop2"){
+    el(svg,"rect",{x:x-6,y:y-6,width:12,height:12,rx:2.5,fill:"rgba(200,60,60,.85)",stroke:"#ffd9d9","stroke-width":1});
+    const t = el(svg,"text",{x,y:y+3.4,"text-anchor":"middle",fill:"#fff","font-size":8,"font-weight":700});
+    t.textContent = d==="stop1"?"1":"2";
+  } else if(d==="bind1"||d==="bind2"){
+    el(svg,"circle",{cx:x,cy:y,r:6.5,fill:"rgba(110,90,220,.85)",stroke:"#dcd4ff","stroke-width":1});
+    const t = el(svg,"text",{x,y:y+3.4,"text-anchor":"middle",fill:"#fff","font-size":8,"font-weight":700});
+    t.textContent = d==="bind1"?"1":"2";
+  }
+}
+
+function drawActor(svg, x, y, role, debuff, isMe){
+  el(svg,"circle",{cx:x,cy:y,r: isMe?12:9.5,
+    fill: isMe ? "rgba(201,165,87,.3)" : ROLE_COLOR(role),
+    stroke: isMe ? "var(--gold)" : "#0b0d15",
+    "stroke-width": isMe?2.5:1.5});
+  const t = el(svg,"text",{x,y:y+3.2,"text-anchor":"middle",
+    fill: isMe ? "var(--gold)" : "#fff","font-size": isMe?9:8,"font-weight":700});
+  t.textContent = role;
+  drawDebuffGlyph(svg, x, y-(isMe?20:17), debuff);
+}
+
+/* ---- 盤面レイヤー描画 ---- */
+function drawFloor(parent, suffix){
+  const defs = el(parent,"defs",{});
+  defs.innerHTML = `
+    <radialGradient id="floorG_${suffix}" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2a2742"/>
+      <stop offset="62%" stop-color="#211e36"/>
+      <stop offset="100%" stop-color="#191726"/>
+    </radialGradient>`;
+  el(parent,"circle",{cx:0,cy:0,r:202,fill:"#13241f"});
+  el(parent,"circle",{cx:0,cy:0,r:198,fill:`url(#floorG_${suffix})`,stroke:"#3e6f5c","stroke-width":3});
+  [40,80,120,160].forEach(r=> el(parent,"circle",{cx:0,cy:0,r,fill:"none",stroke:"#2f2b48","stroke-width":1}));
+  for(let i=0;i<8;i++){
+    const a = i*Math.PI/4;
+    el(parent,"line",{x1:0,y1:0,x2:198*Math.cos(a),y2:198*Math.sin(a),stroke:"#2f2b48","stroke-width":1});
+  }
+}
+function drawHazard(parent){
+  el(parent,"path",{d:"M -198 0 A 198 198 0 0 1 198 0 Z",fill:"rgba(210,70,150,.20)",stroke:"rgba(210,70,150,.5)","stroke-width":1.5});
+  const t = el(parent,"text",{x:0,y:-150,"text-anchor":"middle",fill:"#e07ab8","font-size":12,"letter-spacing":2});
+  t.textContent = "消滅の脚（北半面）";
+}
+function drawFeatures(parent){
+  const br = CFG.bossRing;
+  el(parent,"circle",{cx:0,cy:0,r:br.outer,fill:"none",stroke:"#c43b3b","stroke-width":2.5});
+  el(parent,"circle",{cx:0,cy:0,r:br.inner,fill:"none",stroke:"rgba(196,59,59,.55)","stroke-width":1.5});
+  el(parent,"path",{d:`M 0 ${-br.outer-16} L 9 ${-br.outer+4} L -9 ${-br.outer+4} Z`,fill:"#c43b3b"});
+  el(parent,"circle",{cx:0,cy:0,r:13,fill:"#3a2c55",stroke:"var(--gold)","stroke-width":1.5});
+  const bt = el(parent,"text",{x:0,y:3.5,"text-anchor":"middle",fill:"var(--gold)","font-size":8});
+  bt.textContent = "ケフカ";
+  // 塔：リング＋中心の小さい玉
+  [CFG.towers.left, CFG.towers.right].forEach(tp=>{
+    el(parent,"circle",{cx:tp[0],cy:tp[1],r:CFG.towers.radius,fill:"rgba(140,190,235,.10)",stroke:"rgba(150,205,245,.75)","stroke-width":2.5});
+    el(parent,"circle",{cx:tp[0],cy:tp[1],r:CFG.towers.radius-5,fill:"none",stroke:"rgba(150,205,245,.25)","stroke-width":1});
+    el(parent,"circle",{cx:tp[0],cy:tp[1],r:7,fill:"rgba(225,238,250,.55)",stroke:"rgba(235,245,255,.9)","stroke-width":1.5});
+  });
+  for(const key in CFG.waymarks){
+    const p = CFG.waymarks[key];
+    const col = WM_COLOR[key];
+    if(["A","B","C","D"].includes(key)){
+      el(parent,"circle",{cx:p[0],cy:p[1],r:13,fill:"none",stroke:col,"stroke-width":1.5,"stroke-dasharray":"4 3"});
+    }else{
+      el(parent,"rect",{x:p[0]-11,y:p[1]-11,width:22,height:22,fill:"none",stroke:col,"stroke-width":1.5,"stroke-dasharray":"4 3"});
+    }
+    const t = el(parent,"text",{x:p[0],y:p[1]+4,"text-anchor":"middle",fill:col,"font-size":12,"font-weight":700,"font-style":"italic"});
+    t.textContent = key;
+  }
+}
+
+/* ---- リザルト用（静的一括描画） ---- */
+function renderBoard(svgId, opts){
+  opts = opts || {};
+  const svg = $(svgId);
+  svg.innerHTML = "";
+  drawFloor(svg, svgId);
+  if(opts.hazardNorth) drawHazard(svg);
+  drawFeatures(svg);
+  if(opts.reveal){
+    const lay = opts.reveal.layout;
+    const me = opts.reveal.myRole;
+    const debuffs = opts.reveal.debuffs || {};
+    if(lay.positions[me]){
+      const mp = lay.positions[me];
+      const r = lay.type==="taiki" ? CFG.taikiTolerance : CFG.tolerance;
+      el(svg,"circle",{cx:mp.p[0],cy:mp.p[1],r,fill:"rgba(201,165,87,.13)",stroke:"var(--gold)","stroke-width":1.5,"stroke-dasharray":"4 4"});
+    }
+    for(const role of ALL){
+      const info = lay.positions[role];
+      if(!info) continue;
+      drawActor(svg, info.disp[0], info.disp[1], role, debuffs[role], role===me);
+    }
+  }
+}
+
+/* ---- 進行用ライブ盤面（静的レイヤーは1回だけ構築） ---- */
+let live = null;
+function initLiveBoard(){
+  const svg = $("board");
+  svg.innerHTML = "";
+  drawFloor(svg, "live");
+  live = {};
+  live.gHazard = el(svg,"g",{display:"none"});
+  drawHazard(live.gHazard);
+  const gFeat = el(svg,"g",{});
+  drawFeatures(gFeat);
+  live.gFlash = el(svg,"g",{});
+  live.gActors = el(svg,"g",{});
+}
+function drawRun(){
+  if(!live) return;
+  live.gHazard.setAttribute("display", state.hazardNorth ? "inline" : "none");
+  live.gFlash.innerHTML = "";
+  if(state.flash){
+    const f = state.flash;
+    el(live.gFlash,"circle",{cx:f.spot[0],cy:f.spot[1],r:f.r,
+      fill: f.ok ? "rgba(95,208,138,.15)" : "rgba(224,106,106,.15)",
+      stroke: f.ok ? "var(--ok)" : "var(--ng)","stroke-width":2,"stroke-dasharray":"4 4"});
+  }
+  live.gActors.innerHTML = "";
+  for(const role of ALL){
+    if(role===state.role) continue;
+    drawActor(live.gActors, state.npc[role][0], state.npc[role][1], role, pendingDebuff(role), false);
+  }
+  drawActor(live.gActors, state.playerPos[0], state.playerPos[1], state.role, pendingDebuff(state.role), true);
+}
+
+/* ================= タイムラインエンジン ================= */
+let state = {
+  role:null, speed:1, sc:null, running:false,
+  startReal:0, now:0, prevTickT:0, playerPos:[0,140],
+  npc:{}, npcTarget:{},
+  events:[], checks:[], hazardNorth:false, flash:null,
+  nextJudge:null, timer:null, stompedRounds:{}, debuffRound:null, paused:false, pauseStart:0
+};
+
+function buildSchedule(sc){
+  const T = CFG.timeline;
+  const H = T.roundHits.map(t => t + T.lead);
+  const ev = [];
+  for(let r=1;r<=8;r++) ev.push({t:H[r-1], type:"judgeRound", r});
+  for(const e of [2,4,6,8]){
+    const he = H[e-1];
+    ev.push({t:he - T.syuenCallout, type:"syuenCallout", e});
+    ev.push({t:he - T.syuenImpact,  type:"syuenImpact",  e});
+    ev.push({t:he + T.taikiJudgeAfter, type:"judgeTaiki", e});
+    if(e<8){
+      // 消滅の脚は次の奇数回(3,5,7)の直前のみ。8回目の後は次の塔がないので無し。
+      ev.push({t:he + T.legsCastAfter, type:"legsCast",  e});
+      ev.push({t:he + T.legsHitAfter,  type:"judgeLegs", e});
+      ev.push({t:H[e] + 0.6, type:"hazardOff", e});
+    }
+  }
+  ev.push({t:H[7] + CFG.timeline.legsHitAfter + 2, type:"finish"});
+  ev.sort((a,b)=>a.t-b.t);
+  ev.forEach(x=>x.fired=false);
+  return { events:ev, H };
+}
+
+function judgeLabel(ev){
+  if(ev.type==="judgeRound") return `${ev.r}回目の塔`;
+  if(ev.type==="judgeTaiki"){
+    const ty = state.sc.syuen[ev.e]==="past" ? "過去" : "未来";
+    return `終焉集合（${ev.e}回目後・${ty}の終焉）`;
+  }
+  if(ev.type==="judgeLegs") return `消滅の脚 回避（${ev.e}回目後）`;
+  return "";
+}
+
+// 現在表示すべき塔の回（次に来る judgeRound の回）。なければ最後の8回目。
+function currentRound(){
+  const ev = state.events.find(e=>!e.fired && e.type==="judgeRound");
+  return ev ? ev.r : 8;
+}
+// 頭上デバフ表示用の回。判定直後はフラッシュ中なので「直前に判定した回」を表示し続け、
+// フラッシュが消えてから次の回のデバフへ更新する（2段階表示）。
+function displayRound(){
+  return state.debuffRound != null ? state.debuffRound : currentRound();
+}
+// 直前に判定が終わった塔の回（最後にfiredになったjudgeRound）。まだ無ければ0。
+function lastStompedRound(){
+  let last = 0;
+  for(const ev of state.events){
+    if(ev.type==="judgeRound" && ev.fired) last = ev.r;
+  }
+  return last;
+}
+// 役の「今ついているデバフ」（頭上表示用）
+// このギミックの肝＝デバフは付与直後の一定時間(約4.5秒)だけ見える。
+// 付与タイミング：①開幕（全員の初期デバフ）②各人が塔を踏んだ判定直後（次の担当回のデバフ）。
+// 表示ウィンドウが過ぎたら頭上には何も出ない＝記憶で動く。
+// state.debuffShow[role] = { deb, until }（untilはゲーム内時刻・秒）
+function pendingDebuff(role){
+  const e = state.debuffShow && state.debuffShow[role];
+  if(!e) return null;
+  if(state.now > e.until) return null;
+  return e.deb;
+}
+// 各人の「次に踏む回」のデバフ値（記憶チェック用の正解値。表示はしない）
+function nextDebuffValue(role){
+  const rounds = stompRounds(state.sc, role);
+  const last = lastStompedRound();
+  const next = rounds.find(r => r > last);
+  return next && state.sc.rd[next] ? state.sc.rd[next][role] : null;
+}
+// デバフを付与して表示ウィンドウを開始する
+function applyDebuff(role, deb){
+  if(!state.debuffShow) state.debuffShow = {};
+  if(deb == null){ delete state.debuffShow[role]; return; }
+  state.debuffShow[role] = { deb, until: state.now + (CFG.debuffShowSec != null ? CFG.debuffShowSec : 4.5) };
+}
+
+function setNpcTargets(layout){
+  for(const role of ALL){
+    if(role===state.role) continue;
+    state.npcTarget[role] = layout.positions[role].disp.slice();
+  }
+}
+
+function startRun(newScenario){
+  if(newScenario || !state.sc) state.sc = genScenario();
+  const sch = buildSchedule(state.sc);
+  state.events = sch.events;
+  state.H = sch.H;
+  state.checks = [];
+  state.stompedRounds = {};
+  state.debuffRound = null;
+  state.playerPos = [0,140];
+  state.hazardNorth = false;
+  state.flash = null;
+  state.running = true;
+  state.paused = false;
+  state.pauseStart = 0;
+  state.startReal = performance.now();
+  state.prevTickT = 0;
+  state.now = 0;
+  // 開幕：全員に初期デバフ（最初に踏む回のデバフ）を付与＝一定時間だけ頭上表示
+  state.debuffShow = {};
+  for(const role of ALL){
+    const first = stompRounds(state.sc, role)[0];
+    applyDebuff(role, state.sc.rd[first] ? state.sc.rd[first][role] : null);
+  }
+  // NPC初期化：南側で待機（判定が終わるまで動かない）
+  state.npc = {}; state.npcTarget = {};
+  let i = 0;
+  for(const role of ALL){
+    if(role===state.role) continue;
+    state.npc[role] = [-84 + i*24, 150];
+    state.npcTarget[role] = [-84 + i*24, 150];
+    i++;
+  }
+  $("setup").classList.add("hidden");
+  $("result").classList.add("hidden");
+  $("quiz").classList.remove("hidden");
+  $("lastResult").innerHTML = "";
+  hideCallout();
+  updateNextJudge();
+  initLiveBoard();
+  drawRun();
+  updateHud();
+  const pb = $("pauseBtn");
+  if(pb){ pb.textContent = "⏸ 一時停止"; pb.classList.remove("paused"); }
+  if(state.timer) clearInterval(state.timer);
+  state.timer = setInterval(tick, 100);
+}
+
+function gameNow(){
+  return (performance.now() - state.startReal)/1000 * state.speed;
+}
+
+function tick(){
+  if(!state.running || state.paused) return;
+  const t = gameNow();
+  const dt = Math.max(0, t - state.prevTickT);
+  state.prevTickT = t;
+  state.now = t;
+  // NPC移動
+  const step = CFG.npcSpeed * dt;
+  for(const role in state.npc){
+    const p = state.npc[role], tg = state.npcTarget[role];
+    if(!tg) continue;
+    const d = dist(p, tg);
+    if(d <= step){ p[0]=tg[0]; p[1]=tg[1]; }
+    else { p[0] += (tg[0]-p[0])/d*step; p[1] += (tg[1]-p[1])/d*step; }
+  }
+  for(const ev of state.events){
+    if(ev.fired || ev.t > t) continue;
+    ev.fired = true;
+    fireEvent(ev);
+    if(!state.running) return; // 失敗即終了
+  }
+  if(state.flash && t > state.flash.until){ state.flash = null; }
+  drawRun();
+  updateHud();
+}
+
+function togglePause(){
+  if(!state.running) return;
+  const pb = $("pauseBtn");
+  if(!state.paused){
+    state.paused = true;
+    state.pauseStart = performance.now();
+    if(pb){ pb.textContent = "▶ 再開"; pb.classList.add("paused"); }
+  } else {
+    // 一時停止していた実時間ぶん startReal をずらして時刻を巻き戻さない
+    const pausedMs = performance.now() - state.pauseStart;
+    state.startReal += pausedMs;
+    state.paused = false;
+    if(pb){ pb.textContent = "⏸ 一時停止"; pb.classList.remove("paused"); }
+  }
+}
+
+function fireEvent(ev){
+  const sc = state.sc;
+  if(ev.type==="syuenCallout"){
+    const ty = sc.syuen[ev.e];
+    showCallout(ty==="past"?"詠唱：過去の終焉":"詠唱：未来の終焉", ty, "", 5.5/state.speed);
+    return;
+  }
+  if(ev.type==="syuenImpact"){
+    showCallout(sc.syuen[ev.e]==="past"?"過去の終焉 着弾":"未来の終焉 着弾", sc.syuen[ev.e], "", 2/state.speed);
+    return;
+  }
+  if(ev.type==="legsCast"){
+    state.hazardNorth = true;
+    showCallout("消滅の脚 詠唱","legs","次の塔の散会へ！（北半面危険）", 2.5/state.speed);
+    // NPCは塔側（南）へ駆け込むのみ。散会位置は判定後にしか見せない
+    const south = {};
+    for(const role of ALL) south[role] = {key:"taikiPast", duty:""};
+    setNpcTargets(finalize(south, "taiki", []));
+    return;
+  }
+  if(ev.type==="hazardOff"){ state.hazardNorth = false; return; }
+  if(ev.type==="judgeRound"){
+    const lay = layoutRound(sc, ev.r);
+    const me = lay.positions[state.role];
+    const ok = dist(state.playerPos, me.p) <= CFG.tolerance;
+    state.stompedRounds[ev.r] = true;
+    handleJudge({label:`${ev.r}回目の塔`, ok, kind:"round", layout:lay, duty:me.duty,
+      spot:me.p, r:CFG.tolerance, round:ev.r});
+    if(!state.running) return;
+    // この回を踏んだ人に「次に踏む回」のデバフを付与＝一定時間だけ頭上表示
+    const stompers = (ev.r<=3 || ev.r===8) ? sc.A : sc.B;
+    for(const role of stompers){
+      const rounds = stompRounds(sc, role);
+      const next = rounds.find(r => r > ev.r);
+      applyDebuff(role, next && sc.rd[next] ? sc.rd[next][role] : null);
+    }
+    // 判定後：NPCはこの回の正解位置へ（答え合わせとして動く）
+    setNpcTargets(lay);
+    return;
+  }
+  if(ev.type==="judgeTaiki"){
+    const ty = sc.syuen[ev.e];
+    const lay = layoutTaiki(ty, ev.e);
+    const me = lay.positions[state.role];
+    const ok = dist(state.playerPos, me.p) <= CFG.taikiTolerance;
+    handleJudge({label:judgeLabel(ev), ok, kind:"taiki", layout:lay, duty:me.duty,
+      spot:me.p, r:CFG.taikiTolerance, evenRound:ev.e});
+    if(!state.running) return;
+    setNpcTargets(lay);
+    return;
+  }
+  if(ev.type==="judgeLegs"){
+    // 北半面AoE。中央線ギリギリは事故るので、明確に南側(y>マージン)を要求。
+    const ok = state.playerPos[1] > (CFG.legsSafeMargin != null ? CFG.legsSafeMargin : 12);
+    handleJudge({label:judgeLabel(ev), ok, kind:"legs", layout:null,
+      duty:"消滅の脚（北半面）を南側で回避", spot:null});
+    return;
+  }
+  if(ev.type==="finish"){ finishRun(true); return; }
+}
+
+// 偶数回判定が終わったらNPCは集合位置へ（judgeRoundの後に呼ばれるようイベント処理内で分岐）
+function handleJudge(c){
+  state.checks.push(c);
+  const lr = $("lastResult");
+  lr.innerHTML = `${c.label}：<span class="${c.ok?"ok":"ng"}">${c.ok?"○":"×"}</span>　<span style="color:var(--sub)">${c.duty}</span>`;
+  if(!c.ok){
+    finishRun(false, c);
+    return;
+  }
+  if(c.spot) state.flash = {spot:c.spot, r:c.r, ok:true, until:state.now + 1.4};
+  updateNextJudge();
+}
+
+function updateNextJudge(){
+  state.nextJudge = state.events.find(e=>!e.fired && e.type.startsWith("judge")) || null;
+  const pl = $("phaseLine");
+  if(!state.nextJudge){ pl.innerHTML = "—"; return; }
+  const ev = state.nextJudge;
+  pl.innerHTML = `次の判定：<strong>${judgeLabel(ev)}</strong>`;
+  const sd = $("stDebuff");
+  if(ev.type==="judgeRound"){
+    // デバフチップは updateHud が毎tick更新（時間ウィンドウ反映）
+  } else if(ev.type==="judgeTaiki"){
+    sd.textContent = state.sc.syuen[ev.e]==="past" ? "過去の終焉" : "未来の終焉";
+  } else {
+    sd.textContent = "消滅の脚 回避";
+  }
+}
+
+function updateHud(){
+  $("stTime").textContent = state.now.toFixed(1);
+  const ev = state.nextJudge;
+  $("stCount").textContent = ev ? Math.max(0, ev.t - state.now).toFixed(1) : "—";
+  // 自分のデバフチップも頭上表示と同じ時間ウィンドウで更新（記憶テスト）
+  if(ev && ev.type==="judgeRound"){
+    const sd = $("stDebuff");
+    const myDeb = pendingDebuff(state.role);
+    if(myDeb) sd.innerHTML = `${debuffIcon(myDeb)}<span>${DEBUFF_JP[myDeb]}</span>`;
+    else sd.textContent = "（記憶せよ）";
+  }
+}
+
+function showCallout(text, cls, sub, durSec){
+  const c = $("callout");
+  c.textContent = text;
+  c.className = "show " + cls;
+  const s = $("subCallout");
+  if(sub){ s.textContent = sub; s.className = "show"; } else { s.className = ""; }
+  clearTimeout(c._t);
+  c._t = setTimeout(()=>{ c.className=""; s.className=""; }, durSec*1000);
+}
+function hideCallout(){ $("callout").className=""; $("subCallout").className=""; }
+
+function finishRun(cleared, failedCheck){
+  state.running = false;
+  clearInterval(state.timer);
+  hideCallout();
+  $("quiz").classList.add("hidden");
+  $("result").classList.remove("hidden");
+  const title = $("resultTitle");
+  const sub = $("resultSub");
+  if(cleared){
+    title.textContent = "CLEAR";
+    title.className = "result-title clear";
+    sub.textContent = "ミッシング完走！";
+  }else{
+    title.textContent = "WIPE";
+    title.className = "result-title fail";
+    sub.textContent = `失敗：${failedCheck.label}（正解配置を確認して最初からやり直し）`;
+  }
+  const done = state.checks.length;
+  const okCount = state.checks.filter(c=>c.ok).length;
+  $("scoreNum").textContent = okCount;
+  $("scoreDen").textContent = ` / 15（判定済 ${done}）`;
+  const list = $("checkList");
+  list.innerHTML = "";
+  state.checks.forEach((c)=>{
+    const row = document.createElement("div");
+    row.className = "check-row";
+    row.innerHTML = `<span>${c.label}</span><span class="${c.ok?"ok":"ng"}">${c.ok?"○":"×"}</span>`;
+    row.onclick = () => {
+      document.querySelectorAll(".check-row").forEach(x=>x.classList.remove("viewing"));
+      row.classList.add("viewing");
+      reviewCheck(c);
+    };
+    list.appendChild(row);
+  });
+  const target = failedCheck || state.checks[0];
+  if(target){
+    const idx = state.checks.indexOf(target);
+    if(idx>=0) list.children[idx].classList.add("viewing");
+    reviewCheck(target);
+  }
+}
+
+function reviewCheck(c){
+  if(c.kind==="legs"){
+    renderBoard("reviewBoard", { hazardNorth:true });
+    return;
+  }
+  // その判定時点で各自の頭上に出ているデバフ
+  // round判定 → その回のデバフ／taiki判定 → 直前の偶数回のデバフ
+  const r = c.kind==="round" ? c.round : c.evenRound;
+  const debuffs = {};
+  for(const role of ALL){
+    debuffs[role] = state.sc.rd[r] ? state.sc.rd[r][role] : null;
+  }
+  renderBoard("reviewBoard", { reveal:{layout:c.layout, myRole:state.role, debuffs} });
+}
+
+/* ================= 入力 ================= */
+function svgPoint(svg, evt){
+  const pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return [p.x, p.y];
+}
+$("board").addEventListener("pointerdown", evt=>{
+  if(!state.running) return;
+  evt.preventDefault();
+  const p = svgPoint($("board"), evt);
+  if(Math.hypot(p[0],p[1]) > 200) return;
+  state.playerPos = p;
+  drawRun();
+});
+
+/* ================= セットアップUI ================= */
+function buildRoleGrid(){
+  const grid = $("roleGrid");
+  grid.innerHTML = "";
+  for(const r of ALL){
+    const b = document.createElement("button");
+    b.className = "role-btn";
+    b.dataset.rc = TH.includes(r) ? (r[0]==="H"?"heal":"tank") : "dps";
+    b.innerHTML = `${r}<span class="rtag">${ROLE_TAG[r]}</span>`;
+    b.onclick = () => {
+      state.role = r;
+      document.querySelectorAll(".role-btn").forEach(x=>x.classList.remove("sel"));
+      b.classList.add("sel");
+      $("startBtn").disabled = false;
+    };
+    grid.appendChild(b);
+  }
+}
+$("speedRow").addEventListener("click", e=>{
+  const b = e.target.closest(".speed-btn");
+  if(!b) return;
+  state.speed = parseFloat(b.dataset.s);
+  document.querySelectorAll(".speed-btn").forEach(x=>x.classList.remove("sel"));
+  b.classList.add("sel");
+});
+
+/* ================= 設定 ================= */
+function cfgToText(){ $("cfgText").value = JSON.stringify(CFG, null, 2); }
+function applyCfg(){
+  const msg = $("cfgMsg");
+  try{
+    const obj = JSON.parse($("cfgText").value);
+    if(typeof obj.tolerance!=="number" || !obj.spots || !obj.towers || !obj.waymarks || !obj.bossRing || !obj.timeline) throw new Error("形式が不正です");
+    CFG = obj;
+    msg.textContent = "適用しました";
+    msg.className = "cfg-msg ok";
+  }catch(e){
+    msg.textContent = "JSONエラー：" + e.message;
+    msg.className = "cfg-msg ng";
+  }
+}
+function resetCfg(){
+  CFG = JSON.parse(JSON.stringify(DEFAULT_CFG));
+  cfgToText();
+  $("cfgMsg").textContent = "初期値に戻しました";
+  $("cfgMsg").className = "cfg-msg ok";
+}
+
+/* ================= 初期化 ================= */
+buildRoleGrid();
+cfgToText();
+$("startBtn").onclick = () => startRun(true);
+$("retryBtn").onclick = () => startRun(true);
+$("retrySameBtn").onclick = () => startRun(false);
+$("backBtn").onclick = () => { $("result").classList.add("hidden"); $("setup").classList.remove("hidden"); };
+$("abortBtn").onclick = () => {
+  state.running = false;
+  state.paused = false;
+  clearInterval(state.timer);
+  $("quiz").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+};
+$("pauseBtn").onclick = togglePause;
+$("cfgApply").onclick = applyCfg;
+$("cfgReset").onclick = resetCfg;
+</script>
+</body>
+</html>
